@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Note Name Trainer</title>
+<style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+        font-family: 'Segoe UI', Tahoma, sans-serif;
+        background: linear-gradient(135deg, #1e2532 0%, #2a3548 100%);
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 20px;
+        color: #fff;
+    }
+
+    h1 {
+        font-size: 1.6em;
+        margin-bottom: 6px;
+        letter-spacing: 1px;
+    }
+
+    .subtitle {
+        color: #9fb3cc;
+        margin-bottom: 16px;
+        font-size: 0.95em;
+    }
+
+    #canvasContainer {
+        width: 100%;
+        max-width: 800px;
+        background: #fdfbf7;
+        border-radius: 14px;
+        box-shadow: 0 12px 40px rgba(0,0,0,0.45);
+        padding: 10px;
+    }
+
+    canvas {
+        display: block;
+        width: 100%;
+        height: 260px;
+        border-radius: 8px;
+    }
+
+    #feedback {
+        height: 34px;
+        margin: 14px 0 10px;
+        font-size: 1.15em;
+        font-weight: 600;
+        transition: color 0.15s;
+    }
+    #feedback.correct { color: #5cd98a; }
+    #feedback.wrong   { color: #ff7a7a; }
+    #feedback.neutral { color: #9fb3cc; }
+
+    #buttons {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+
+    .noteBtn {
+        width: 62px;
+        height: 62px;
+        font-size: 1.6em;
+        font-weight: 700;
+        border: none;
+        border-radius: 12px;
+        cursor: pointer;
+        background: linear-gradient(180deg, #3d4f6b, #2c3a52);
+        color: #fff;
+        box-shadow: 0 4px 0 #1c2636, 0 6px 12px rgba(0,0,0,0.35);
+        transition: transform 0.08s, box-shadow 0.08s, background 0.2s;
+        user-select: none;
+    }
+
+    .noteBtn:hover {
+        background: linear-gradient(180deg, #4a5f82, #35466a);
+    }
+
+    .noteBtn:active {
+        transform: translateY(4px);
+        box-shadow: 0 0 0 #1c2636, 0 2px 6px rgba(0,0,0,0.3);
+    }
+
+    #score {
+        margin-top: 18px;
+        color: #9fb3cc;
+        font-size: 0.95em;
+    }
+    #score b { color: #fff; }
+</style>
+</head>
+<body>
+
+<h1>Note Name Trainer</h1>
+<div class="subtitle">What is the name of the note shown on the staff?</div>
+
+<div id="canvasContainer">
+    <canvas id="staff"></canvas>
+</div>
+
+<div id="feedback" class="neutral">Press a button to answer!</div>
+
+<div id="buttons"></div>
+
+<div id="score">Score: <b id="scoreVal">0</b> correct / <b id="attemptsVal">0</b> attempts</div>
+
+<script>
+(function () {
+    "use strict";
+
+    // ---------- Setup ----------
+    const canvas   = document.getElementById("staff");
+    const ctx      = canvas.getContext("2d");
+    const feedback = document.getElementById("feedback");
+    const btnBox   = document.getElementById("buttons");
+    const scoreEl  = document.getElementById("scoreVal");
+    const attEl    = document.getElementById("attemptsVal");
+
+    const NOTE_NAMES = ["A", "B", "C", "D", "E", "F", "G"];
+
+    // Staff positions (bottom to top) in treble clef:
+    // 0=E (bottom line)  1=F  2=G  3=A  4=B  5=C  6=D (top line)
+    const POS_NAMES = ["E", "F", "G", "A", "B", "C", "D"];
+    const NUM_POS   = POS_NAMES.length;
+
+    let currentPos = 0;
+    let score = 0, attempts = 0;
+
+    // ---------- Sizing (responsive / high-DPI) ----------
+    function resizeCanvas() {
+        const dpr  = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        canvas.width  = Math.round(rect.width  * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        draw();
+    }
+
+    // ---------- Drawing ----------
+    function draw() {
+        const w = canvas.width  / (window.devicePixelRatio || 1);
+        const h = canvas.height / (window.devicePixelRatio || 1);
+
+        ctx.clearRect(0, 0, w, h);
+
+        // Geometry scaled to canvas size so it always looks good
+        const lineSpacing = Math.max(8, Math.min(18, h * 0.055));
+        const topLineY    = h / 2 - 2 * lineSpacing;
+        const leftX       = w * 0.12;
+        const rightX      = w * 0.88;
+        const staffWidth  = rightX - leftX;
+
+        // Staff lines
+        ctx.strokeStyle = "#333";
+        ctx.lineWidth = Math.max(1.2, h * 0.006);
+        for (let i = 0; i < 5; i++) {
+            const y = topLineY + i * lineSpacing;
+            ctx.beginPath();
+            ctx.moveTo(leftX, y);
+            ctx.lineTo(rightX, y);
+            ctx.stroke();
+        }
+
+        // Treble clef (Unicode)
+        const clefSize = lineSpacing * 8.4;
+        ctx.fillStyle = "#222";
+        ctx.font = clefSize + "px serif";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText("\u{1D11E}", leftX + staffWidth * 0.015, h / 2 + lineSpacing * 0.35);
+
+        // Note head position for currentPos
+        // Bottom line (pos 0) at y = topLineY + 4*lineSpacing;
+        // each step up = half a line spacing
+        const noteY = topLineY + 4 * lineSpacing - currentPos * (lineSpacing / 2);
+        const noteX = leftX + staffWidth * 0.38;
+        const headRX = lineSpacing * 0.62;
+        const headRY = lineSpacing * 0.46;
+
+        // Stem (upward if below middle line B, downward if above)
+        const stemUp = currentPos <= 4;
+        ctx.strokeStyle = "#222";
+        ctx.lineWidth = Math.max(1.5, h * 0.008);
+        ctx.beginPath();
+        const stemX = stemUp ? noteX + headRX : noteX - headRX;
+        const stemTopY = noteY - lineSpacing * 3.5;
+        if (stemUp) {
+            ctx.moveTo(stemX, noteY + headRY * 0.5);
+            ctx.lineTo(stemX, stemTopY);
+        } else {
+            ctx.moveTo(stemX, noteY - headRY * 0.5);
+            ctx.lineTo(stemX, noteY + lineSpacing * 3.5);
+        }
+        ctx.stroke();
+
+        // Note head (slightly rotated oval, hollow-style fill)
+        ctx.save();
+        ctx.translate(noteX, noteY);
+        ctx.rotate(-Math.PI / 10);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, headRX, headRY, 0, 0, Math.PI * 2);
+        ctx.fillStyle = "#1a1a1a";
+        ctx.fill();
+        ctx.restore();
+    }
+
+    // ---------- Game logic ----------
+    function newNote() {
+        let pos;
+        do { pos = Math.floor(Math.random() * NUM_POS); }
+        while (pos === currentPos && NUM_POS > 1);
+        currentPos = pos;
+        draw();
+    }
+
+    function checkAnswer(name) {
+        attempts++;
+        attEl.textContent = attempts;
+
+        if (name === POS_NAMES[currentPos]) {
+            score++;
+            scoreEl.textContent = score;
+            feedback.textContent = "Correct! It's " + name + ". Next note...";
+            feedback.className = "correct";
+            setTimeout(newNote, 900);
+        } else {
+            feedback.textContent = "Wrong — that note is not " + name + ". Try again!";
+            feedback.className = "wrong";
+        }
+    }
+
+    // ---------- Buttons ----------
+    NOTE_NAMES.forEach(name => {
+        const btn = document.createElement("button");
+        btn.className = "noteBtn";
+        btn.textContent = name;
+        btn.addEventListener("click", () => checkAnswer(name));
+        btnBox.appendChild(btn);
+    });
+
+    // Keyboard support (A–G keys)
+    window.addEventListener("keydown", (e) => {
+        const k = e.key.toUpperCase();
+        if (NOTE_NAMES.includes(k)) checkAnswer(k);
+    });
+
+    // ---------- Resize handling ----------
+    window.addEventListener("resize", resizeCanvas);
+
+    // Init
+    resizeCanvas();
+    newNote();
+})();
+</script>
+
+</body>
+</html>
+
