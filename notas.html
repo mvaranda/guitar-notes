@@ -1,265 +1,250 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Note Name Trainer</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guitar Note Trainer</title>
 <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-
-    body {
-        font-family: 'Segoe UI', Tahoma, sans-serif;
-        background: linear-gradient(135deg, #1e2532 0%, #2a3548 100%);
-        min-height: 100vh;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        padding: 20px;
-        color: #fff;
-    }
-
-    h1 {
-        font-size: 1.6em;
-        margin-bottom: 6px;
-        letter-spacing: 1px;
-    }
-
-    .subtitle {
-        color: #9fb3cc;
-        margin-bottom: 16px;
-        font-size: 0.95em;
-    }
-
-    #canvasContainer {
-        width: 100%;
-        max-width: 800px;
-        background: #fdfbf7;
-        border-radius: 14px;
-        box-shadow: 0 12px 40px rgba(0,0,0,0.45);
-        padding: 10px;
-    }
-
-    canvas {
-        display: block;
-        width: 100%;
-        height: 260px;
-        border-radius: 8px;
-    }
-
-    #feedback {
-        height: 34px;
-        margin: 14px 0 10px;
-        font-size: 1.15em;
-        font-weight: 600;
-        transition: color 0.15s;
-    }
-    #feedback.correct { color: #5cd98a; }
-    #feedback.wrong   { color: #ff7a7a; }
-    #feedback.neutral { color: #9fb3cc; }
-
-    #buttons {
-        display: flex;
-        gap: 12px;
-        flex-wrap: wrap;
-        justify-content: center;
-    }
-
-    .noteBtn {
-        width: 62px;
-        height: 62px;
-        font-size: 1.6em;
-        font-weight: 700;
-        border: none;
-        border-radius: 12px;
-        cursor: pointer;
-        background: linear-gradient(180deg, #3d4f6b, #2c3a52);
-        color: #fff;
-        box-shadow: 0 4px 0 #1c2636, 0 6px 12px rgba(0,0,0,0.35);
-        transition: transform 0.08s, box-shadow 0.08s, background 0.2s;
-        user-select: none;
-    }
-
-    .noteBtn:hover {
-        background: linear-gradient(180deg, #4a5f82, #35466a);
-    }
-
-    .noteBtn:active {
-        transform: translateY(4px);
-        box-shadow: 0 0 0 #1c2636, 0 2px 6px rgba(0,0,0,0.3);
-    }
-
-    #score {
-        margin-top: 18px;
-        color: #9fb3cc;
-        font-size: 0.95em;
-    }
-    #score b { color: #fff; }
+:root{--bg:#e9edf0;--fg:#1c2429;--ok:#17703a;--bad:#b3261e;color-scheme:light dark}
+@media (prefers-color-scheme: dark){:root{--bg:#161b1f;--fg:#e8edf0;--ok:#62d58d;--bad:#ff8f86}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px;background:var(--bg);color:var(--fg);font:16px/1.4 Georgia,'Times New Roman',serif}
+#bar{width:min(100%,1100px);display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;justify-content:space-between}
+#msg{font-size:1.15rem;font-weight:700;min-height:1.6em}
+#msg.ok{color:var(--ok)}
+#msg.bad{color:var(--bad)}
+#score,small{opacity:.75;font-size:.85rem}
+label{cursor:pointer}
+#wrap{position:relative;width:min(100%,1100px);height:min(72vh,700px);min-width:300px;min-height:260px;resize:both;overflow:hidden;border-radius:8px;background:#f8f9f7;box-shadow:0 1px 10px rgba(0,0,0,.3)}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
 </style>
 </head>
 <body>
-
-<h1>Note Name Trainer</h1>
-<div class="subtitle">What is the name of the note shown on the staff?</div>
-
-<div id="canvasContainer">
-    <canvas id="staff"></canvas>
+<div id="bar">
+  <div>
+    <div id="msg" aria-live="polite"></div>
+    <div id="score"></div>
+  </div>
+  <label><input type="checkbox" id="sharps"> Include sharps</label>
 </div>
-
-<div id="feedback" class="neutral">Press a button to answer!</div>
-
-<div id="buttons"></div>
-
-<div id="score">Score: <b id="scoreVal">0</b> correct / <b id="attemptsVal">0</b> attempts</div>
+<div id="wrap"><canvas id="c"></canvas></div>
+<small>The canvas resizes with the window; drag the bottom-right corner to resize it by hand. Written in guitar notation (sounds an octave lower). Range: E2 to E5.</small>
 
 <script>
-(function () {
-    "use strict";
+(() => {
+  const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+  const wrap = document.getElementById('wrap');
+  const msg = document.getElementById('msg'), scoreEl = document.getElementById('score');
+  const sharpsBox = document.getElementById('sharps');
 
-    // ---------- Setup ----------
-    const canvas   = document.getElementById("staff");
-    const ctx      = canvas.getContext("2d");
-    const feedback = document.getElementById("feedback");
-    const btnBox   = document.getElementById("buttons");
-    const scoreEl  = document.getElementById("scoreVal");
-    const attEl    = document.getElementById("attemptsVal");
+  const OPEN = [64, 59, 55, 50, 45, 40];            // MIDI of open strings, top string (high e) first
+  const STR_LABEL = ['e', 'B', 'G', 'D', 'A', 'E'];
+  const STR_WIDTH = [1, 1.3, 1.7, 2.2, 2.8, 3.4];
+  const NAMES = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+  const LETTER = [0,0,1,1,2,3,3,4,4,5,5,6];          // letter index (C=0 … B=6) per pitch class
+  const IS_SHARP = [0,1,0,1,0,0,1,0,1,0,1,0];
+  const LOW = 40, HIGH = 76, FRETS = 12;             // E2 … E5 (open low E to 12th fret high e)
 
-    const NOTE_NAMES = ["A", "B", "C", "D", "E", "F", "G"];
+  let W = 0, H = 0, dpr = 1, geo = null;
+  let target = null, last = null, hover = null, locked = false, correct = 0, tries = 0;
 
-    // Staff positions (bottom to top) in treble clef:
-    // 0=E (bottom line)  1=F  2=G  3=A  4=B  5=C  6=D (top line)
-    const POS_NAMES = ["E", "F", "G", "A", "B", "C", "D"];
-    const NUM_POS   = POS_NAMES.length;
+  // diatonic step index of the written note (guitar is written an octave above sounding)
+  const diatonic = m => { const w = m + 12; return LETTER[w % 12] + 7 * (Math.floor(w / 12) - 1); };
 
-    let currentPos = 0;
-    let score = 0, attempts = 0;
+  function pick() {
+    const pool = [];
+    for (let m = LOW; m <= HIGH; m++) if (sharpsBox.checked || !IS_SHARP[m % 12]) pool.push(m);
+    let m;
+    do { m = pool[Math.floor(Math.random() * pool.length)]; } while (m === target && pool.length > 1);
+    target = m; last = null; locked = false;
+    setMsg('Which note is on the staff? Click it on the fretboard.', '');
+    draw();
+  }
 
-    // ---------- Sizing (responsive / high-DPI) ----------
-    function resizeCanvas() {
-        const dpr  = window.devicePixelRatio || 1;
-        const rect = canvas.getBoundingClientRect();
-        canvas.width  = Math.round(rect.width  * dpr);
-        canvas.height = Math.round(rect.height * dpr);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        draw();
+  function setMsg(t, cls) { msg.textContent = t; msg.className = cls; }
+  function updateScore() { scoreEl.textContent = 'Correct: ' + correct + ' · Tries: ' + tries; }
+
+  function layout() {
+    const pad = Math.max(10, W * 0.025);
+    const staffH = H * 0.46;
+    const s = Math.max(4, Math.min(staffH / 12.5, W / 22));
+    const top0 = (staffH - 12.3 * s) / 2;
+    const bottomLineY = top0 + 7.8 * s;                       // E4 line
+    const avail = H - staffH;
+    const sp = Math.max(8, Math.min(avail * 0.95 / 7.5, 48));  // string spacing
+    const boardTop = staffH + (avail - 7.5 * sp) / 2;
+    const y0 = boardTop + 0.7 * sp;                            // high e string
+    const openZone = Math.max(30, Math.min(56, W * 0.07));
+    const nutX = pad + openZone, endX = W - pad;
+    const fretX = [];
+    for (let n = 0; n <= FRETS; n++) fretX.push(nutX + (endX - nutX) * (1 - Math.pow(2, -n / 12)) * 2);
+    return { pad, s, bottomLineY, sp, y0, openZone, nutX, endX, fretX };
+  }
+
+  function line(x1, y1, x2, y2) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
+
+  function drawClef(cx, by, s) {
+    ctx.save();
+    ctx.translate(cx, by); ctx.scale(s, -s);                   // y up, 1 unit = 1 staff space
+    ctx.strokeStyle = ctx.fillStyle = '#14181b';
+    ctx.lineWidth = 0.19; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-0.5, -1.35);
+    ctx.bezierCurveTo(-0.45, -2.05, 0.5, -2.15, 0.55, -1.25);
+    ctx.lineTo(0.45, 3.0);
+    ctx.bezierCurveTo(0.4, 3.9, 1.05, 4.5, 0.85, 5.2);
+    ctx.bezierCurveTo(0.65, 5.8, -0.05, 5.6, -0.2, 4.7);
+    ctx.bezierCurveTo(-0.28, 3.9, 0.3, 3.1, 0.8, 2.2);
+    ctx.bezierCurveTo(1.1, 1.5, 1.0, 0.2, 0.2, -0.25);
+    ctx.bezierCurveTo(-0.7, -0.5, -1.2, 0.9, -0.9, 1.8);
+    ctx.bezierCurveTo(-0.6, 2.6, 0.4, 2.7, 0.55, 1.7);
+    ctx.bezierCurveTo(0.65, 1.1, 0.0, 0.6, -0.3, 1.0);
+    ctx.stroke();
+    ctx.beginPath(); ctx.arc(-0.5, -1.35, 0.25, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawSharp(x, y, s) {
+    ctx.strokeStyle = '#14181b'; ctx.lineCap = 'butt';
+    ctx.lineWidth = s * 0.1;
+    line(x - 0.2 * s, y - 1.0 * s, x - 0.2 * s, y + 1.2 * s);
+    line(x + 0.2 * s, y - 1.2 * s, x + 0.2 * s, y + 1.0 * s);
+    ctx.lineWidth = s * 0.22;
+    line(x - 0.45 * s, y - 0.15 * s, x + 0.45 * s, y - 0.5 * s);
+    line(x - 0.45 * s, y + 0.55 * s, x + 0.45 * s, y + 0.2 * s);
+  }
+
+  function drawStaff(g) {
+    const { pad, s, bottomLineY: by } = g;
+    ctx.strokeStyle = '#14181b'; ctx.lineWidth = Math.max(1, s * 0.09); ctx.lineCap = 'butt';
+    for (let i = 0; i < 5; i++) line(pad, by - i * s, W - pad, by - i * s);
+    line(pad, by - 4 * s, pad, by);
+    drawClef(pad + 2.1 * s, by, s);
+    if (target === null) return;
+
+    const d = diatonic(target);
+    const y = by - (d - 30) * s / 2;
+    const nx = Math.max(pad + 2.1 * s + 5 * s, pad + (W - 2 * pad) * 0.55);
+
+    ctx.lineWidth = Math.max(1, s * 0.1);
+    for (let e = 28; e >= d; e -= 2) { const ly = by - (e - 30) * s / 2; line(nx - 1.0 * s, ly, nx + 1.0 * s, ly); }
+    for (let e = 40; e <= d; e += 2) { const ly = by - (e - 30) * s / 2; line(nx - 1.0 * s, ly, nx + 1.0 * s, ly); }
+
+    ctx.fillStyle = '#14181b';
+    ctx.save(); ctx.translate(nx, y); ctx.rotate(-0.35);
+    ctx.beginPath(); ctx.ellipse(0, 0, s * 0.66, s * 0.46, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    const midY = by - 2 * s;
+    ctx.lineWidth = Math.max(1, s * 0.11);
+    if (d < 34) { const x = nx + 0.62 * s; line(x, y, x, Math.min(y - 3.4 * s, midY)); }
+    else { const x = nx - 0.62 * s; line(x, y, x, Math.max(y + 3.4 * s, midY)); }
+
+    if (IS_SHARP[target % 12]) drawSharp(nx - 1.7 * s, y, s);
+  }
+
+  function cellX(g, f) { return f === 0 ? (g.pad + g.nutX) / 2 : (g.fretX[f - 1] + g.fretX[f]) / 2; }
+
+  function dot(g, c, fill, text) {
+    const r = Math.min(g.sp * 0.4, g.openZone * 0.32);
+    const x = cellX(g, c.f), y = g.y0 + c.s * g.sp;
+    ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    if (text) {
+      ctx.fillStyle = '#fff'; ctx.font = 'bold ' + Math.max(8, r * 0.85) + 'px system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y + 1);
+    }
+  }
+
+  function drawBoard(g) {
+    const { pad, nutX, endX, y0, sp, openZone, fretX } = g;
+    const top = y0 - 0.7 * sp, bot = y0 + 5.7 * sp;
+
+    ctx.fillStyle = 'rgba(0,0,0,0.06)'; ctx.fillRect(pad, top, openZone - 4, bot - top);
+    ctx.fillStyle = '#6e4a2e'; ctx.fillRect(nutX, top, endX - nutX, bot - top);
+
+    ctx.fillStyle = 'rgba(240,228,200,0.55)';
+    for (const n of [3, 5, 7, 9, 12]) {
+      const cx = (fretX[n - 1] + fretX[n]) / 2;
+      for (const k of (n === 12 ? [1.5, 3.5] : [2.5])) {
+        ctx.beginPath(); ctx.arc(cx, y0 + k * sp, sp * 0.2, 0, Math.PI * 2); ctx.fill();
+      }
     }
 
-    // ---------- Drawing ----------
-    function draw() {
-        const w = canvas.width  / (window.devicePixelRatio || 1);
-        const h = canvas.height / (window.devicePixelRatio || 1);
+    ctx.strokeStyle = '#c9ced1'; ctx.lineWidth = 2;
+    for (let n = 1; n <= FRETS; n++) line(fretX[n], top, fretX[n], bot);
+    ctx.fillStyle = '#efe9d8'; ctx.fillRect(nutX - 3, top, 5, bot - top);
 
-        ctx.clearRect(0, 0, w, h);
-
-        // Geometry scaled to canvas size so it always looks good
-        const lineSpacing = Math.max(8, Math.min(18, h * 0.055));
-        const topLineY    = h / 2 - 2 * lineSpacing;
-        const leftX       = w * 0.12;
-        const rightX      = w * 0.88;
-        const staffWidth  = rightX - leftX;
-
-        // Staff lines
-        ctx.strokeStyle = "#333";
-        ctx.lineWidth = Math.max(1.2, h * 0.006);
-        for (let i = 0; i < 5; i++) {
-            const y = topLineY + i * lineSpacing;
-            ctx.beginPath();
-            ctx.moveTo(leftX, y);
-            ctx.lineTo(rightX, y);
-            ctx.stroke();
-        }
-
-        // Treble clef (Unicode)
-        const clefSize = lineSpacing * 8.4;
-        ctx.fillStyle = "#222";
-        ctx.font = clefSize + "px serif";
-        ctx.textAlign = "left";
-        ctx.textBaseline = "middle";
-        ctx.fillText("\u{1D11E}", leftX + staffWidth * 0.015, h / 2 + lineSpacing * 0.35);
-
-        // Note head position for currentPos
-        // Bottom line (pos 0) at y = topLineY + 4*lineSpacing;
-        // each step up = half a line spacing
-        const noteY = topLineY + 4 * lineSpacing - currentPos * (lineSpacing / 2);
-        const noteX = leftX + staffWidth * 0.38;
-        const headRX = lineSpacing * 0.62;
-        const headRY = lineSpacing * 0.46;
-
-        // Stem (upward if below middle line B, downward if above)
-        const stemUp = currentPos <= 4;
-        ctx.strokeStyle = "#222";
-        ctx.lineWidth = Math.max(1.5, h * 0.008);
-        ctx.beginPath();
-        const stemX = stemUp ? noteX + headRX : noteX - headRX;
-        const stemTopY = noteY - lineSpacing * 3.5;
-        if (stemUp) {
-            ctx.moveTo(stemX, noteY + headRY * 0.5);
-            ctx.lineTo(stemX, stemTopY);
-        } else {
-            ctx.moveTo(stemX, noteY - headRY * 0.5);
-            ctx.lineTo(stemX, noteY + lineSpacing * 3.5);
-        }
-        ctx.stroke();
-
-        // Note head (slightly rotated oval, hollow-style fill)
-        ctx.save();
-        ctx.translate(noteX, noteY);
-        ctx.rotate(-Math.PI / 10);
-        ctx.beginPath();
-        ctx.ellipse(0, 0, headRX, headRY, 0, 0, Math.PI * 2);
-        ctx.fillStyle = "#1a1a1a";
-        ctx.fill();
-        ctx.restore();
+    for (let i = 0; i < 6; i++) {
+      ctx.strokeStyle = i < 3 ? '#e6e9ea' : '#d6b36f';
+      ctx.lineWidth = STR_WIDTH[i];
+      line(pad + openZone * 0.4, y0 + i * sp, endX, y0 + i * sp);
     }
 
-    // ---------- Game logic ----------
-    function newNote() {
-        let pos;
-        do { pos = Math.floor(Math.random() * NUM_POS); }
-        while (pos === currentPos && NUM_POS > 1);
-        currentPos = pos;
-        draw();
+    ctx.fillStyle = '#4b555b';
+    ctx.font = Math.max(9, sp * 0.36) + 'px system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (let i = 0; i < 6; i++) ctx.fillText(STR_LABEL[i], pad + openZone * 0.18, y0 + i * sp);
+    ctx.fillText('open', pad + openZone / 2, bot + sp * 0.55);
+    for (let n = 1; n <= FRETS; n++) ctx.fillText(String(n), cellX(g, n), bot + sp * 0.55);
+
+    if (hover && !locked) dot(g, hover, 'rgba(255,255,255,0.4)');
+    if (last) dot(g, last, last.ok ? '#1f9d55' : '#d64541', NAMES[(OPEN[last.s] + last.f) % 12]);
+  }
+
+  function draw() {
+    if (!W) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#f8f9f7'; ctx.fillRect(0, 0, W, H);
+    geo = layout();
+    drawStaff(geo);
+    drawBoard(geo);
+  }
+
+  function resize() {
+    dpr = window.devicePixelRatio || 1;
+    W = wrap.clientWidth; H = wrap.clientHeight;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    draw();
+  }
+
+  function cellAt(e) {
+    const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, g = geo;
+    if (!g || x < g.pad || x > g.endX) return null;
+    const si = Math.round((y - g.y0) / g.sp);
+    if (si < 0 || si > 5) return null;
+    let f = 0;
+    if (x >= g.nutX) { f = 1; while (f < FRETS && x > g.fretX[f]) f++; }
+    return { s: si, f };
+  }
+
+  function choose(c) {
+    if (locked || target === null) return;
+    const m = OPEN[c.s] + c.f, name = NAMES[m % 12];
+    tries++;
+    last = { s: c.s, f: c.f, ok: m % 12 === target % 12 && m === target };
+    if (last.ok) {
+      correct++; locked = true;
+      setMsg('Correct! That is ' + name + '.', 'ok');
+      setTimeout(pick, 1100);
+    } else {
+      setMsg('Wrong: that was ' + name + '. Try again.', 'bad');
     }
+    updateScore(); draw();
+  }
 
-    function checkAnswer(name) {
-        attempts++;
-        attEl.textContent = attempts;
+  cv.addEventListener('pointermove', e => { hover = cellAt(e); draw(); });
+  cv.addEventListener('pointerleave', () => { hover = null; draw(); });
+  cv.addEventListener('pointerdown', e => {
+    const c = cellAt(e);
+    if (e.pointerType !== 'mouse') hover = null;
+    if (c) choose(c);
+  });
+  sharpsBox.addEventListener('change', pick);
+  new ResizeObserver(resize).observe(wrap);
+  window.addEventListener('resize', resize);
 
-        if (name === POS_NAMES[currentPos]) {
-            score++;
-            scoreEl.textContent = score;
-            feedback.textContent = "Correct! It's " + name + ". Next note...";
-            feedback.className = "correct";
-            setTimeout(newNote, 900);
-        } else {
-            feedback.textContent = "Wrong — that note is not " + name + ". Try again!";
-            feedback.className = "wrong";
-        }
-    }
-
-    // ---------- Buttons ----------
-    NOTE_NAMES.forEach(name => {
-        const btn = document.createElement("button");
-        btn.className = "noteBtn";
-        btn.textContent = name;
-        btn.addEventListener("click", () => checkAnswer(name));
-        btnBox.appendChild(btn);
-    });
-
-    // Keyboard support (A–G keys)
-    window.addEventListener("keydown", (e) => {
-        const k = e.key.toUpperCase();
-        if (NOTE_NAMES.includes(k)) checkAnswer(k);
-    });
-
-    // ---------- Resize handling ----------
-    window.addEventListener("resize", resizeCanvas);
-
-    // Init
-    resizeCanvas();
-    newNote();
+  resize(); updateScore(); pick();
 })();
 </script>
-
 </body>
 </html>
-
