@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Piano Notes</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="shortcut icon" type="image/x-icon" href="favicon.ico">
+</head>
+
+<body>
+  <script src="scripts/Tone.js"></script>
+
+  <div class="container">
+    <!-- Row 1: Buttons + Select -->
+    <div class="controls-row">
+      <!-- <h3>Controls</h3> -->
+      <div class="status-bar" id="status">
+        Width: 0px | Height: 0px
+      </div>
+
+      <div>
+        <button title="Start Notes Exercise" id="startStopBtn">▶ Start</button>
+         <div id="timerLabel">0</div>
+      </div>
+
+      <div>
+        <label for="pedalDownCheckbox">Pedal Down</label>
+        <input type="checkbox" id="pedalDownCheckbox" name="pedalDownCheckbox" value="false">
+      </div>
+
+      <div class="score-container">
+        <p style="margin-right: 10px;">Score:</p>
+
+          <table>
+            <tr>
+              <th>Correct</th>
+              <th>Incorrect</th>
+              <th>Total</th>
+            </tr>
+            <tr>
+              <!-- Values with unique IDs -->
+              <td id="right-score" style="vertical-align: middle;">0</td> 
+              <td id="wrong-score" style="vertical-align: middle;">0</td> 
+              <td id="total-score" style="vertical-align: middle;">0</td> 
+            </tr>
+          </table>
+      </div>
+
+      <!-- <button id="aboutBtn">About</button> -->
+
+    </div>
+
+    <!-- Row 2: Canvas 1 -->
+    <div class="canvas-wrapper">
+      <canvas id="canvas_notes"></canvas>
+    </div>
+
+    <!-- Row 3: Canvas 2 -->
+    <div class="canvas-wrapper">
+      <canvas id="canvas_piano"></canvas>
+    </div>
+  </div>
+
+  <script type="module" src="scripts/notes.js"></script>
+
+  <footer>
+    &copy; 2026 Varanda Labs Inc. | <a href="https://github.com/Varanda-Labs/piano-notes/blob/main/LICENSE.md" target="_blank">License</a> | <a href="about.html">About/Privacy-Policy</a>
+  </footer>
+</body>
+
+</html>

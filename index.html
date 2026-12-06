@@ -126,6 +126,8 @@ var correct = 0, tries = 0;
 var msgFn = function () { return ''; };
 var msgCls = '';
 
+//loadSAMPLER();
+
 // ---------- small helpers ----------
 function L() { return TXT[lang]; }
 function N() { return NAMES[lang]; }
@@ -156,7 +158,8 @@ function playNote(note) {
   if (typeof SAMPLER == "string"){
     loadSAMPLER();
   }
-  else {
+  else 
+  {
     var n = midiToNoteName(note);
     SAMPLER.triggerAttack(n);
     console.log("MIDI code " + note + ", note: " + n);
@@ -190,36 +193,18 @@ function applyLang() {
 function loadSAMPLER() {
   SAMPLER = new Tone.Sampler({
       urls: {
-          A0: "A0v16.mp3",
-          C1: "C1v16.mp3",
-          "D#1": "Ds1v16.mp3",
-          "F#1": "Fs1v16.mp3",
-          A1: "A1v16.mp3",
-          C2: "C2v16.mp3",
-          "D#2": "Ds2v16.mp3",
-          "F#2": "Fs2v16.mp3",
-          A2: "A2v16.mp3",
-          C3: "C3v16.mp3",
-          "D#3": "Ds3v16.mp3",
-          "F#3": "Fs3v16.mp3",
-          A3: "A3v16.mp3",
-          C4: "C4v16.mp3",
-          "D#4": "Ds4v16.mp3",
-          "F#4": "Fs4v16.mp3",
-          A4: "A4v16.mp3",
-          C5: "C5v16.mp3",
-          "D#5": "Ds5v16.mp3",
-          "F#5": "Fs5v16.mp3",
-          A5: "A5v16.mp3",
-          C6: "C6v16.mp3",
-          "D#6": "Ds6v16.mp3",
-          "F#6": "Fs6v16.mp3",
-          A6: "A6v16.mp3",
-          C7: "C7v16.mp3",
-          "D#7": "Ds7v16.mp3",
-          "F#7": "Fs7v16.mp3",
-          A7: "A7v16.mp3",
-          C8: "C8v16.mp3",
+        E2: "E2.mp3",
+        "F#2": "Fs2.mp3",
+        B2: "B2.mp3",
+        D3: "D3.mp3",
+        E3: "E3.mp3",
+        G3: "G3.mp3",
+          //A3: "A3.mp3",
+        B3: "B3.mp3",
+        E4: "E4.mp3",
+        "F#4": "Fs4.mp3",
+        A4: "A4.mp3",
+        C5: "C5.mp3",
       },
       release: 1,
       baseUrl: "res/",
@@ -508,7 +493,14 @@ function onPointerLeave() { hover = null; draw(); }
 function onPointerDown(e) {
   var c = cellAt(e);
   if (e.pointerType !== 'mouse') hover = null;
-  if (c) choose(c);
+  if (c)  {
+    choose(c);
+  }
+  else {
+    if (target != null) {
+      playNote(target);
+    }
+  }
 }
 
 // ---------- init ----------

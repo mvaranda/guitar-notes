@@ -77,6 +77,26 @@ const SAMPLER = new Tone.Sampler({
     baseUrl: "res/",
 }).toDestination();
 
+// guitar test
+// const SAMPLER = new Tone.Sampler({
+//     urls: {
+//         E2: "E2.mp3",
+//         "F#2": "Fs2.mp3",
+//         B2: "B2.mp3",
+//         D3: "D3.mp3",
+//         E3: "E3.mp3",
+//         G3: "G3.mp3",
+//         //A3: "A3.mp3",
+//         B3: "B3.mp3",
+//         E4: "E4.mp3",
+//         "F#4": "Fs4.mp3",
+//         A4: "A4.mp3",
+//         C5: "C5.mp3",
+//     },
+//     release: 1,
+//     baseUrl: "res/",
+// }).toDestination();
+
 
 var midi = null;
 
